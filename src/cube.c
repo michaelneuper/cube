@@ -14,13 +14,17 @@
 #include "debug.h"
 #include "ncdraw.h"
 
-#define CAM_DISTANCE 50.0
-#define ZOOM         500.0
-#define SCALE_X      2.0
-#define SCALE_Y      1.0
+static const double cam_distance = 50.0;
+static const double zoom         = 500.0;
+static const double scale_x      = 2.0;
+static const double scale_y      = 1.0;
 
-#define TRANS_X(x)   ((x) + getmaxx(stdscr) / 2.0)
-#define TRANS_Y(y)   ((y) + getmaxy(stdscr) / 2.0)
+static inline double trans_x(double x) {
+    return x + getmaxx(stdscr) / 2.0;
+}
+static inline double trans_y(double y) {
+    return y + getmaxy(stdscr) / 2.0;
+}
 
 /**
  * Represents a projected point in 2D screen-space.
@@ -97,8 +101,8 @@ void draw_cube(const Cube *cube) {
 }
 
 static Pixel point_to_pixel(Point2D p) {
-    float x = TRANS_X(SCALE_X * p.x);
-    float y = TRANS_Y(SCALE_Y * -p.y);
+    float x = trans_x(scale_x * p.x);
+    float y = trans_y(scale_y * -p.y);
 
     if (x < 0) x = 0;
     if (y < 0) y = 0;
@@ -112,11 +116,11 @@ static Pixel point_to_pixel(Point2D p) {
 }
 
 static Point2D project_point(Point3D p) {
-    double depth = p.z + CAM_DISTANCE;
+    double depth = p.z + cam_distance;
 
     return (Point2D){
-        .x = ZOOM * p.x / depth,
-        .y = ZOOM * p.y / depth,
+        .x = zoom * p.x / depth,
+        .y = zoom * p.y / depth,
     };
 }
 

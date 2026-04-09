@@ -1,0 +1,146 @@
+/**
+ * @file    cube.c
+ * @author  Michael Neuper (michael@michaelneuper.com)
+ *
+ * Implements the cube logic: vertex and edge initialisation,
+ * perspective projection, rotation, and ncurses rendering.
+ */
+
+#include <math.h>
+#include <ncurses.h>
+#include <stdlib.h>
+
+#include "cube.h"
+#include "debug.h"
+#include "ncdraw.h"
+
+#define CAM_DISTANCE 50.0
+#define ZOOM         500.0
+#define SCALE_X      2.0
+#define SCALE_Y      1.0
+
+#define TRANS_X(x)   ((x) + getmaxx(stdscr) / 2.0)
+#define TRANS_Y(y)   ((y) + getmaxy(stdscr) / 2.0)
+
+/**
+ * Represents a projected point in 2D screen-space.
+ */
+typedef struct {
+    double x, y;
+} Point2D;
+
+/** Converts a projected 2D point to an ncurses screen pixel. */
+static Pixel point_to_pixel(Point2D p);
+/** Applies perspective projection to a 3D point, returning its 2D screen
+ * position. */
+static Point2D project_point(Point3D p);
+/** Rotates a 3D point around the given axis by angle radians. */
+static Point3D rotate_point(Point3D p, Axis3D axis, double angle);
+
+Cube *create_cube() {
+    Cube *cube = malloc(sizeof(Cube));
+
+    if (!cube) return NULL;
+
+    // clang-format off
+    *cube = (Cube){
+        .vertices = {
+                { -1, -1, -1 },  //     1-------3
+                { -1, -1,  1 },  //    /|      /|
+                { -1,  1, -1 },  //   / |     / |
+                { -1,  1,  1 },  //  5-------7  |
+                {  1, -1, -1 },  //  |  0----|--2
+                {  1, -1,  1 },  //  | /     | /
+                {  1,  1, -1 },  //  |/      |/
+                {  1,  1,  1 },  //  4-------6
+            },
+        .edges = {
+                { 0, 1 }, { 0, 2 }, { 0, 4 },
+                { 1, 3 }, { 1, 5 },
+                { 2, 3 }, { 2, 6 },
+                { 3, 7 }, // top line
+                { 4, 5 },
+                          { 4, 6 },
+                { 5, 7 },
+                { 6, 7 },
+            },
+    };
+    // clang-format on
+
+    return cube;
+}
+
+void destroy_cube(Cube *cube) {
+    free(cube);
+    endwin();
+}
+
+void rotate_cube(Cube *cube, Axis3D axis, double angle) {
+    ASSERT_NOT_NULL(cube);
+
+    for (size_t i = 0; i < CUBE_VERTICES; i++) {
+        cube->vertices[i] = rotate_point(cube->vertices[i], axis, angle);
+    }
+}
+
+void draw_cube(const Cube *cube) {
+    ASSERT_NOT_NULL(cube);
+
+    for (size_t i = 0; i < CUBE_EDGES; i++) {
+        Edge e = cube->edges[i];
+
+        Point2D p1 = project_point(cube->vertices[e.v1]);
+        Point2D p2 = project_point(cube->vertices[e.v2]);
+
+        draw_line(point_to_pixel(p1), point_to_pixel(p2));
+    }
+}
+
+static Pixel point_to_pixel(Point2D p) {
+    float x = TRANS_X(SCALE_X * p.x);
+    float y = TRANS_Y(SCALE_Y * -p.y);
+
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x >= getmaxx(stdscr)) x = getmaxx(stdscr) - 1;
+    if (y >= getmaxy(stdscr)) y = getmaxy(stdscr) - 1;
+
+    return (Pixel){
+        .row = y,
+        .col = x,
+    };
+}
+
+static Point2D project_point(Point3D p) {
+    double depth = p.z + CAM_DISTANCE;
+
+    return (Point2D){
+        .x = ZOOM * p.x / depth,
+        .y = ZOOM * p.y / depth,
+    };
+}
+
+static Point3D rotate_point(Point3D p, Axis3D axis, double angle) {
+    switch (axis) {
+        case X:
+            return (Point3D){
+                .x = p.x,
+                .y = p.y * cos(angle) - p.z * sin(angle),
+                .z = p.y * sin(angle) + p.z * cos(angle),
+            };
+
+        case Y:
+            return (Point3D){
+                .x = p.x * cos(angle) + p.z * sin(angle),
+                .y = p.y,
+                .z = -p.x * sin(angle) + p.z * cos(angle),
+            };
+
+        case Z:
+            return (Point3D){
+                .x = p.x * cos(angle) - p.y * sin(angle),
+                .y = p.x * sin(angle) + p.y * cos(angle),
+                .z = p.z,
+            };
+    }
+}

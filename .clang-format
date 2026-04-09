@@ -1,0 +1,22 @@
+# -*- mode: yaml -*-
+BasedOnStyle: LLVM
+
+ColumnLimit: 80
+IndentWidth: 4
+IndentCaseLabels: true
+IndentPPDirectives: AfterHash
+
+AllowShortIfStatementsOnASingleLine: Always
+AllowShortCaseLabelsOnASingleLine: true
+
+AlignConsecutiveAssignments: true
+AllowShortFunctionsOnASingleLine: false
+AlignConsecutiveDeclarations: true
+AlignTrailingComments: true
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: true
+
+InsertNewlineAtEOF: true
+KeepEmptyLinesAtEOF: true
